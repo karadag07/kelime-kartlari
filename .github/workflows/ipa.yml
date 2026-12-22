@@ -1,0 +1,46 @@
+# iPhone'a kurulacak imzasız IPA dosyasını üretir. İmzayı Sideloadly atar.
+name: IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: iOS projesini oluştur
+        run: npx expo prebuild --platform ios
+      - name: Derle
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace ios/Kelimeler.xcworkspace \
+            -scheme Kelimeler \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+      - name: IPA olarak paketle
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Kelimeler.app Payload/
+          zip -qry Kelimeler.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kelimeler
+          path: Kelimeler.ipa
+          if-no-files-found: error
